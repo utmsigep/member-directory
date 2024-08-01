@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Form\MemberImportType;
 use App\Service\CsvToMemberService;
+use App\Entity\Member;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -52,7 +53,12 @@ class ImportController extends AbstractController
                 $entityManager->persist($member);
             }
             if (!$dryRun) {
-                $entityManager->flush();
+                try {
+                    $entityManager->flush();
+                } catch (\Exception $e) {
+                    $this->addFlash('error', $e->getMessage());
+                    return $this->redirectToRoute('import');
+                }
                 $this->addFlash('success', 'Import complete!');
             } else {
                 $this->addFlash('info', 'Import dry-run complete!');

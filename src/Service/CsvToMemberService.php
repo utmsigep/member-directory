@@ -4,8 +4,6 @@ namespace App\Service;
 
 use App\Entity\Member;
 use App\Entity\MemberStatus;
-use App\EventListener\GeocodeMemberSubscriber;
-
 use Doctrine\ORM\EntityManagerInterface;
 use League\Csv\Reader as CsvReader;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -19,12 +17,17 @@ class CsvToMemberService
             'Local ID',
             'Chapter Number',
             'Chapter ID',
+            'Brother Id',
+            'Sister Id',
         ],
         'externalIdentifier' => [
             'External Identifier',
             'External ID',
             'National Number',
             'National ID',
+            'Salesforce ID',
+            'National Roll Number',
+            'Grand Chapter Roll Number',
         ],
         'prefix' => [
             'Prefix',
@@ -121,12 +124,14 @@ class CsvToMemberService
             'Mailing Address',
             'Street Address',
             'Address',
+            'Primary Address',
         ],
         'mailingAddressLine1' => [
             'Mailing Address Line 1',
             'Address Line 1',
             'Address 1',
             'Line 1',
+            'Primary Street',
         ],
         'mailingAddressLine2' => [
             'Mailing Address Line 2',
@@ -137,6 +142,7 @@ class CsvToMemberService
         'mailingCity' => [
             'Mailing City',
             'City',
+            'Primary City',
         ],
         'mailingState' => [
             'Mailing State',
@@ -144,6 +150,7 @@ class CsvToMemberService
             'Province',
             'Province/State',
             'State/Province',
+            'Primary State',
         ],
         'mailingPostalCode' => [
             'Mailing Postal Code',
@@ -154,11 +161,13 @@ class CsvToMemberService
             'Zip/Postal Code',
             'Postal Code/Zip',
             'Postal/Zip Code',
+            'Primary Zip',
         ],
         'mailingCountry' => [
             'Mailing Country',
             'Country',
             'Country/Region',
+            'Primary Country',
         ],
         'mailingLatitude' => [
             'Mailing Latitude',
@@ -312,7 +321,12 @@ class CsvToMemberService
                         $this->findMappedValue('classYear', $csvRecord)
                     );
                 } else {
-                    $member->setClassYear((int) $this->findMappedValue('classYear', $csvRecord));
+                    $classYear = $this->findMappedValue('classYear', $csvRecord);
+                    if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $classYear)) {
+                        $classYear = explode('/', $classYear);
+                        $classYear = $classYear[2];
+                    }
+                    $member->setClassYear((int) $classYear);
                 }
             }
             if (null !== $this->findMappedValue('employer', $csvRecord)) {
@@ -423,7 +437,7 @@ class CsvToMemberService
 
     public function getAllowedHeaders(): array
     {
-        foreach(self::COLUMN_MAPPINGS as $columnMapping) {
+        foreach (self::COLUMN_MAPPINGS as $columnMapping) {
             $allowed[] = $columnMapping[0];
         }
 
