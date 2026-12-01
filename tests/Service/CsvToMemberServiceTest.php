@@ -2,8 +2,8 @@
 
 namespace App\Tests\Service;
 
-use App\Service\CsvToMemberService;
 use App\Entity\Member;
+use App\Service\CsvToMemberService;
 use Doctrine\ORM\EntityManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -23,7 +23,8 @@ class CsvToMemberServiceTest extends KernelTestCase
         $this->entityManager->beginTransaction();
     }
 
-    public function tearDown(): void {
+    public function tearDown(): void
+    {
         $this->entityManager->rollback();
     }
 
@@ -38,7 +39,7 @@ class CsvToMemberServiceTest extends KernelTestCase
 
         // Asserts that no member data was inadvertently updated
         // (except for null to an empty string)
-        foreach($members as $member) {
+        foreach ($members as $member) {
             $unitOfWork = $this->entityManager->getUnitOfWork();
             $unitOfWork->computeChangeSets();
             $changes = $unitOfWork->getEntityChangeSet($member);
@@ -59,7 +60,7 @@ class CsvToMemberServiceTest extends KernelTestCase
 
         // Asserts that no member data was inadvertently updated
         // (except for null to an empty string)
-        foreach($members as $member) {
+        foreach ($members as $member) {
             $unitOfWork = $this->entityManager->getUnitOfWork();
             $unitOfWork->computeChangeSets();
             $changes = $unitOfWork->getEntityChangeSet($member);
