@@ -23,6 +23,7 @@ Encore
     .addEntry('admin', './assets/js/admin.js')
     .addEntry('login', './assets/js/login.js')
     .addEntry('directory', './assets/js/directory.js')
+    .addEntry('import', './assets/js/import.js')
     .addEntry('donations', './assets/js/donations.js')
     .addEntry('communications', './assets/js/communications.js')
     .addEntry('events', './assets/js/events.js')
@@ -73,7 +74,7 @@ Encore
     //.enableIntegrityHashes()
 
     // uncomment if you're having problems with a jQuery plugin
-    .autoProvidejQuery()
+    // .autoProvidejQuery()
 
     // uncomment if you use API Platform Admin (composer req api-admin)
     //.enableReactPreset()

@@ -36,14 +36,8 @@
         },
         "files": []
     },
-    "doctrine/cache": {
-        "version": "v1.8.0"
-    },
     "doctrine/collections": {
         "version": "v1.6.1"
-    },
-    "doctrine/common": {
-        "version": "v2.10.0"
     },
     "doctrine/data-fixtures": {
         "version": "v1.3.1"
@@ -123,9 +117,6 @@
     "erusev/parsedown": {
         "version": "1.7.4"
     },
-    "friendsofphp/proxy-manager-lts": {
-        "version": "v1.0.3"
-    },
     "friendsofsymfony/jsrouting-bundle": {
         "version": "2.3",
         "recipe": {
@@ -141,9 +132,6 @@
     "gedmo/doctrine-extensions": {
         "version": "v2.4.37"
     },
-    "genyaa/usps-php-api": {
-        "version": "v1.1.1"
-    },
     "geocodio/geocodio-library-php": {
         "version": "v1.4.0"
     },
@@ -155,9 +143,6 @@
     },
     "guzzlehttp/psr7": {
         "version": "2.0.0"
-    },
-    "laminas/laminas-code": {
-        "version": "3.5.1"
     },
     "lcobucci/clock": {
         "version": "2.0.0"
@@ -493,6 +478,18 @@
             "ref": "fadbfe33303a76e25cb63401050439aa9b1a9c7f"
         }
     },
+    "symfony/messenger": {
+        "version": "8.1",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "6.0",
+            "ref": "d8936e2e2230637ef97e5eecc0eea074eecae58b"
+        },
+        "files": [
+            "config/packages/messenger.yaml"
+        ]
+    },
     "symfony/mime": {
         "version": "v4.3.0"
     },
@@ -568,12 +565,6 @@
     "symfony/polyfill-mbstring": {
         "version": "v1.11.0"
     },
-    "symfony/polyfill-php72": {
-        "version": "v1.11.0"
-    },
-    "symfony/polyfill-php80": {
-        "version": "v1.17.1"
-    },
     "symfony/process": {
         "version": "v5.3.0"
     },
@@ -582,9 +573,6 @@
     },
     "symfony/property-info": {
         "version": "v5.1.2"
-    },
-    "symfony/proxy-manager-bridge": {
-        "version": "v5.2.1"
     },
     "symfony/routing": {
         "version": "6.3",
@@ -631,9 +619,6 @@
     },
     "symfony/string": {
         "version": "v5.1.2"
-    },
-    "symfony/templating": {
-        "version": "v4.4.8"
     },
     "symfony/translation": {
         "version": "6.3",

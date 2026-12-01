@@ -2,13 +2,18 @@
 
 namespace App\Controller;
 
+use App\Entity\ImportJob;
+use App\Entity\User;
 use App\Form\MemberImportType;
+use App\Message\ImportMembers;
 use App\Service\CsvToMemberService;
-use App\Entity\Member;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[IsGranted('ROLE_DIRECTORY_MANAGER')]
@@ -16,65 +21,71 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class ImportController extends AbstractController
 {
     #[Route(path: '/', name: 'import')]
-    public function import(Request $request, CsvToMemberService $csvToMemberService, EntityManagerInterface $entityManager)
-    {
+    public function import(
+        Request $request,
+        CsvToMemberService $csvToMemberService,
+        EntityManagerInterface $entityManager,
+        MessageBusInterface $bus,
+        #[Autowire('%kernel.project_dir%/var/imports')] string $importDirectory,
+    ) {
         $form = $this->createForm(MemberImportType::class, null);
         $form->handleRequest($request);
-        $memberChangeSets = [];
-        $members = [];
-        $newMembers = [];
         if ($form->isSubmitted() && $form->isValid()) {
-            try {
-                $csvToMemberService->run($form['csv_file']->getData());
-            } catch (\Exception $e) {
-                $this->addFlash('error', $e->getMessage());
+            $file = $form['csv_file']->getData();
+            $user = $this->getUser();
 
-                return $this->redirectToRoute('import');
-            }
-            $formData = $form->getData();
-            $dryRun = (bool) $formData['dry_run'];
-            $createNew = (bool) $formData['create_new'];
-            foreach ($csvToMemberService->getMembers() as $member) {
-                if ($member->getId() > 0) {
-                    $members[] = $member;
-                    $unitOfWork = $entityManager->getUnitOfWork();
-                    $unitOfWork->computeChangeSets();
-                    $changes = $unitOfWork->getEntityChangeSet($member);
-                    foreach ($changes as $field => &$change) {
-                        if (in_array($field, ['status'])) {
-                            $change[0] = (string) $change[0];
-                            $change[1] = (string) $change[1];
-                        }
-                    }
-                    $memberChangeSets[$member->getId()] = $changes;
-                } elseif ($createNew) {
-                    $newMembers[] = $member;
-                }
-                $entityManager->persist($member);
-            }
-            if (!$dryRun) {
-                try {
-                    $entityManager->flush();
-                } catch (\Exception $e) {
-                    $this->addFlash('error', $e->getMessage());
-                    return $this->redirectToRoute('import');
-                }
-                $this->addFlash('success', 'Import complete!');
-            } else {
-                $this->addFlash('info', 'Import dry-run complete!');
-            }
+            $job = new ImportJob();
+            $job->setDryRun((bool) $form['dry_run']->getData());
+            $job->setCreateNew((bool) $form['create_new']->getData());
+            $job->setOriginalFilename($file->getClientOriginalName());
+            $job->setCreatedBy($user instanceof User ? $user : null);
+            $entityManager->persist($job);
+            $entityManager->flush();
 
-            foreach ($csvToMemberService->getErrors() as $error) {
-                $this->addFlash('error', $error);
-            }
+            $stored = $file->move($importDirectory, sprintf('%d.csv', $job->getId()));
+            $job->setStoredPath($stored->getPathname());
+            $entityManager->flush();
+
+            $bus->dispatch(new ImportMembers($job->getId()));
+
+            return $this->redirectToRoute('import_progress', ['id' => $job->getId()]);
         }
 
         return $this->render('member/import.html.twig', [
             'form' => $form->createView(),
-            'members' => $members,
-            'newMembers' => $newMembers,
-            'memberChangeSets' => $memberChangeSets,
             'allowedProperties' => $csvToMemberService->getAllowedHeaders(),
         ]);
+    }
+
+    #[Route(path: '/{id<\d+>}/progress', name: 'import_progress')]
+    public function progress(ImportJob $job)
+    {
+        if ($job->isFinished()) {
+            return $this->redirectToRoute('import_show', ['id' => $job->getId()]);
+        }
+
+        return $this->render('import/progress.html.twig', ['job' => $job]);
+    }
+
+    #[Route(path: '/{id<\d+>}/status', name: 'import_status')]
+    public function status(ImportJob $job): JsonResponse
+    {
+        return $this->json([
+            'status' => $job->getStatus(),
+            'processedRows' => $job->getProcessedRows(),
+            'totalRows' => $job->getTotalRows(),
+            'finished' => $job->isFinished(),
+            'resultUrl' => $this->generateUrl('import_show', ['id' => $job->getId()]),
+        ]);
+    }
+
+    #[Route(path: '/{id<\d+>}', name: 'import_show')]
+    public function show(ImportJob $job)
+    {
+        if (!$job->isFinished()) {
+            return $this->redirectToRoute('import_progress', ['id' => $job->getId()]);
+        }
+
+        return $this->render('import/show.html.twig', ['job' => $job]);
     }
 }

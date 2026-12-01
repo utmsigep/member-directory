@@ -1,6 +1,3 @@
-includes:
-	- phpstan-baseline.neon
-
 parameters:
     level: 5
     paths:
@@ -8,7 +5,5 @@ parameters:
     doctrine:
         objectManagerLoader: tests/object-manager.php
     symfony:
-        container_xml_path: var/cache/dev/App_KernelDevDebugContainer.xml
-        console_application_loader: tests/console-application.php
-    stubFiles:
-        - stubs/User.stub
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+        consoleApplicationLoader: tests/console-application.php

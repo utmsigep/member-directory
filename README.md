@@ -6,6 +6,28 @@ Member Directory is a [Symfony](https://symfony.com/) project to manage membersh
 
 ![Screenshot](docs/screenshots/directory-collection.png)
 
+### Background Worker
+
+Member imports are processed by a [Messenger](https://symfony.com/doc/current/messenger.html) worker using the Doctrine transport. Run it under systemd, e.g. `/etc/systemd/system/member-directory-worker.service`:
+
+```ini
+[Unit]
+Description=Member Directory Messenger worker
+After=network.target mysql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/member-directory
+ExecStart=/usr/bin/php bin/console messenger:consume async --sleep=5 --time-limit=3600 --memory-limit=256M
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+After each deploy, run `php bin/console messenger:stop-workers` so systemd restarts the worker on the new code. Failed imports can be inspected with `php bin/console messenger:failed:show`.
+
 ### Learn More
 
 - [Feature Highlights](https://utmsigep.github.io/member-directory)

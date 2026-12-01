@@ -1,0 +1,169 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ parent() }} - Member Import{% endblock %}
+
+{% block body %}
+{% embed '_page_header.html.twig' %}
+{% block page_header_title %}Member Import{% endblock %}
+{% endembed %}
+
+{% set results = job.results ?? {} %}
+{% set updated = results.updated ?? [] %}
+{% set created = results.created ?? [] %}
+{% set errorRows = results.errors ?? [] %}
+
+<div class="card mb-3 shadow">
+  <div class="card-body d-flex justify-content-between align-items-center">
+    <div>
+      <strong>{{ job.originalFilename }}</strong>
+      {% if job.dryRun %}<span class="badge text-bg-info">Dry-run</span>{% endif %}
+      {% if job.status == 'failed' %}
+      <span class="badge text-bg-danger">Failed</span>
+      {% else %}
+      <span class="badge text-bg-success">Complete</span>
+      {% endif %}
+      <div class="text-body-secondary small">
+        {{ job.totalRows }} rows &middot; {{ updated|length }} matched &middot; {{ created|length }} new &middot; {{ errorRows|length }} skipped
+        {% if job.createdBy %}&middot; {{ job.createdBy.email }}{% endif %}
+        &middot; {{ job.createdAt|date('Y-m-d H:i') }}
+      </div>
+    </div>
+    <a href="{{ path('import') }}" class="btn btn-outline-primary">New Import</a>
+  </div>
+</div>
+
+{% if job.status == 'failed' %}
+<div class="alert alert-danger">{{ job.failureMessage }}</div>
+{% endif %}
+
+{% if errorRows is not empty %}
+<div class="card mb-3 shadow border-danger">
+  <div class="card-header text-bg-danger">
+    {{ errorRows|length }} {{ errorRows|length == 1 ? 'row' : 'rows' }} skipped
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped mb-0">
+      <thead>
+        <tr>
+          <th>Row</th>
+          <th>External ID</th>
+          <th>Local ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Errors</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for errorRow in errorRows %}
+        <tr>
+          <td>{{ errorRow.row }}</td>
+          <td><tt>{{ errorRow.externalIdentifier }}</tt></td>
+          <td><tt>{{ errorRow.localIdentifier }}</tt></td>
+          <td>{{ errorRow.name }}</td>
+          <td>{{ errorRow.primaryEmail }}</td>
+          <td>{{ errorRow.status }}</td>
+          <td>{{ errorRow.messages|join('; ') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% for member in updated %}
+<h4><a href="{{ path('member_show', {localIdentifier: member.localIdentifier}) }}">{{ member.displayName }}</a> ({{ member.status }})</h4>
+{% if member.changes is not empty %}
+<div class="card mb-3 shadow" style="max-width:40rem">
+  <div class="card-body">
+    <table class="table">
+      <tbody>
+        {% for field, change in member.changes %}
+        <tr>
+          <th colspan="2" class="text-light bg-dark">{{ field }}</th>
+        </tr>
+        <tr>
+          <th>Old Value</th>
+          <td>{% include 'member/_changed_row.html.twig' with { change: change[0] } %}</td>
+        </tr>
+        <tr>
+          <th>New Value</th>
+          <td>{% include 'member/_changed_row.html.twig' with { change: change[1] } %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p><em>No changes.</em></p>
+{% endif %}
+<hr />
+{% endfor %}
+
+{% for member in created %}
+<h4>{{ member.displayName }} <small><sup class="badge bg-primary text-bg-primary">New</sup></small></h4>
+<div class="row">
+  <div class="col-lg-3">
+    <dl>
+      <dt>External Identifier</dt>
+      <dd>{{ member.externalIdentifier }}</dd>
+      <dt>Local Identifier</dt>
+      <dd>{{ member.localIdentifier }}</dd>
+      <dt>First Name</dt>
+      <dd>{{ member.firstName }}</dd>
+      <dt>Preferred Name</dt>
+      <dd>{{ member.preferredName }}</dd>
+      <dt>Middle Name</dt>
+      <dd>{{ member.middleName }}</dd>
+      <dt>Last Name</dt>
+      <dd>{{ member.lastName }}</dd>
+    </dl>
+  </div>
+  <div class="col-lg-3">
+    <dl>
+      <dt>Mailing Address 1</dt>
+      <dd>{{ member.mailingAddressLine1 }}</dd>
+      <dt>Mailing Address 2</dt>
+      <dd>{{ member.mailingAddressLine2 }}</dd>
+      <dt>Mailing City</dt>
+      <dd>{{ member.mailingCity }}</dd>
+      <dt>Mailing State</dt>
+      <dd>{{ member.mailingState }}</dd>
+      <dt>Mailing Postal Code</dt>
+      <dd>{{ member.mailingPostalCode }}</dd>
+      <dt>Mailing Country</dt>
+      <dd>{{ member.mailingCountry }}</dd>
+    </dl>
+  </div>
+  <div class="col-lg-3">
+    <dl>
+      <dt>Employer</dt>
+      <dd>{{ member.employer }}</dd>
+      <dt>Job Title</dt>
+      <dd>{{ member.jobTitle }}</dd>
+      <dt>Occupation/Industry</dt>
+      <dd>{{ member.occupation }}</dd>
+      <dt>Primary Email</dt>
+      <dd>{{ member.primaryEmail }}</dd>
+      <dt>Primary Telephone</dt>
+      <dd>{{ member.primaryTelephoneNumber }}</dd>
+    </dl>
+  </div>
+  <div class="col-lg-3">
+    <dl>
+      <dt>Class Year</dt>
+      <dd>{{ member.classYear }}</dd>
+      <dt>Birth Date</dt>
+      <dd>{{ member.birthDate ?: '-' }}</dd>
+      <dt>Join Date</dt>
+      <dd>{{ member.joinDate ?: '-' }}</dd>
+      <dt>Status</dt>
+      <dd>{{ member.status }}</dd>
+    </dl>
+  </div>
+</div>
+<hr />
+{% endfor %}
+{% endblock %}

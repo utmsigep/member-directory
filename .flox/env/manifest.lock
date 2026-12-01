@@ -1,0 +1,387 @@
+{
+  "lockfile-version": 1,
+  "manifest": {
+    "version": 1,
+    "install": {
+      "composer": {
+        "flake": "git+https://github.com/utmsigep/member-directory.git?ref=main#composer-custom"
+      },
+      "nodejs_20": {
+        "pkg-path": "nodejs_20"
+      },
+      "php": {
+        "flake": "git+https://github.com/utmsigep/member-directory.git?ref=main#php-custom"
+      },
+      "symfony-cli": {
+        "pkg-path": "symfony-cli"
+      }
+    },
+    "hook": {},
+    "profile": {},
+    "options": {},
+    "services": {
+      "web": {
+        "command": "symfony serve"
+      }
+    }
+  },
+  "packages": [
+    {
+      "attr_path": "nodejs_20",
+      "broken": false,
+      "derivation": "/nix/store/006ypn0684pqvw66cvgly193vn8w9rz0-nodejs-20.20.2.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs_20",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=d233902339c02a9c334e7e593de68855ad26c4cb",
+      "name": "nodejs-20.20.2",
+      "pname": "nodejs_20",
+      "rev": "d233902339c02a9c334e7e593de68855ad26c4cb",
+      "rev_count": 998534,
+      "rev_date": "2026-05-15T18:21:44Z",
+      "scrape_date": "2026-05-17T07:06:15.336620Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "20.20.2",
+      "outputs_to_install": [
+        "out",
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/gvr230jrjzznrhlmfymjj37x0dx3srvv-nodejs-20.20.2"
+      },
+      "system": "aarch64-darwin",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "nodejs_20",
+      "broken": false,
+      "derivation": "/nix/store/azxca3z9184bw7h0mn5p7s7vd41i966a-nodejs-20.20.2.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs_20",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=d233902339c02a9c334e7e593de68855ad26c4cb",
+      "name": "nodejs-20.20.2",
+      "pname": "nodejs_20",
+      "rev": "d233902339c02a9c334e7e593de68855ad26c4cb",
+      "rev_count": 998534,
+      "rev_date": "2026-05-15T18:21:44Z",
+      "scrape_date": "2026-05-17T07:34:06.223405Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "20.20.2",
+      "outputs_to_install": [
+        "out",
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/jx5whkya850cy6a1fjf74p5dfqlcp1cq-nodejs-20.20.2"
+      },
+      "system": "aarch64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "nodejs_20",
+      "broken": false,
+      "derivation": "/nix/store/d4szbwjarvpvg2dgxmch851mvi2a78mq-nodejs-20.20.2.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs_20",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=d233902339c02a9c334e7e593de68855ad26c4cb",
+      "name": "nodejs-20.20.2",
+      "pname": "nodejs_20",
+      "rev": "d233902339c02a9c334e7e593de68855ad26c4cb",
+      "rev_count": 998534,
+      "rev_date": "2026-05-15T18:21:44Z",
+      "scrape_date": "2026-05-17T08:32:50.641753Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "20.20.2",
+      "outputs_to_install": [
+        "out",
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/nr0dnrnibq8114xa0i7zr7qg6n05q03g-nodejs-20.20.2"
+      },
+      "system": "x86_64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "symfony-cli",
+      "broken": false,
+      "derivation": "/nix/store/a68qa0l6j0a5ch9wfs0sfkrawg13ghzm-symfony-cli-5.17.1.drv",
+      "description": "Symfony CLI",
+      "install_id": "symfony-cli",
+      "license": "AGPL-3.0-or-later",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=d233902339c02a9c334e7e593de68855ad26c4cb",
+      "name": "symfony-cli-5.17.1",
+      "pname": "symfony-cli",
+      "rev": "d233902339c02a9c334e7e593de68855ad26c4cb",
+      "rev_count": 998534,
+      "rev_date": "2026-05-15T18:21:44Z",
+      "scrape_date": "2026-05-17T07:07:40.759966Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "5.17.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/44j31ai9rgk7cazc1nlzrbrascl8zj6c-symfony-cli-5.17.1"
+      },
+      "system": "aarch64-darwin",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "symfony-cli",
+      "broken": false,
+      "derivation": "/nix/store/b6smbi3g8acqp7znx5v2lihc629m19zc-symfony-cli-5.17.1.drv",
+      "description": "Symfony CLI",
+      "install_id": "symfony-cli",
+      "license": "AGPL-3.0-or-later",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=d233902339c02a9c334e7e593de68855ad26c4cb",
+      "name": "symfony-cli-5.17.1",
+      "pname": "symfony-cli",
+      "rev": "d233902339c02a9c334e7e593de68855ad26c4cb",
+      "rev_count": 998534,
+      "rev_date": "2026-05-15T18:21:44Z",
+      "scrape_date": "2026-05-17T07:35:54.569849Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "5.17.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/367lklx0n17ckzkd9gyyi5nlqc0nxiqd-symfony-cli-5.17.1"
+      },
+      "system": "aarch64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "symfony-cli",
+      "broken": false,
+      "derivation": "/nix/store/5kzjpnmyn7734jbgy9m12ccwhy8rxjmj-symfony-cli-5.17.1.drv",
+      "description": "Symfony CLI",
+      "install_id": "symfony-cli",
+      "license": "AGPL-3.0-or-later",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=d233902339c02a9c334e7e593de68855ad26c4cb",
+      "name": "symfony-cli-5.17.1",
+      "pname": "symfony-cli",
+      "rev": "d233902339c02a9c334e7e593de68855ad26c4cb",
+      "rev_count": 998534,
+      "rev_date": "2026-05-15T18:21:44Z",
+      "scrape_date": "2026-05-17T08:34:47.190084Z",
+      "stabilities": [
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "5.17.1",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/m0yl13yasbp2bpng1743mmfp0h0swmqa-symfony-cli-5.17.1"
+      },
+      "system": "x86_64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "install_id": "composer",
+      "locked-url": "git+https://github.com/utmsigep/member-directory.git?ref=main&rev=08bcccd807bd3b5a9b92a4393f48912e39d5afab",
+      "flake-description": "member-directory custom flox packages",
+      "locked-flake-attr-path": "packages.aarch64-darwin.composer-custom",
+      "derivation": "/nix/store/8pnlm0bqklziydd2fykyni9ah1h615jm-composer-2.10.2.drv",
+      "outputs": {
+        "out": "/nix/store/lxjq20l8v6rn5g68sy9v5mbmi143sq38-composer-2.10.2"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "aarch64-darwin",
+      "system": "aarch64-darwin",
+      "name": "composer-2.10.2",
+      "pname": "composer",
+      "version": "2.10.2",
+      "description": "Dependency Manager for PHP",
+      "licenses": [
+        "MIT"
+      ],
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "composer",
+      "locked-url": "git+https://github.com/utmsigep/member-directory.git?ref=main&rev=08bcccd807bd3b5a9b92a4393f48912e39d5afab",
+      "flake-description": "member-directory custom flox packages",
+      "locked-flake-attr-path": "packages.aarch64-linux.composer-custom",
+      "derivation": "/nix/store/65hw2d0y3p9gjqbn2cv2pgnf4lna1qss-composer-2.10.2.drv",
+      "outputs": {
+        "out": "/nix/store/birgx8ai5vif2m3hyj32w351z77jm0zh-composer-2.10.2"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "aarch64-linux",
+      "system": "aarch64-linux",
+      "name": "composer-2.10.2",
+      "pname": "composer",
+      "version": "2.10.2",
+      "description": "Dependency Manager for PHP",
+      "licenses": [
+        "MIT"
+      ],
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "composer",
+      "locked-url": "git+https://github.com/utmsigep/member-directory.git?ref=main&rev=08bcccd807bd3b5a9b92a4393f48912e39d5afab",
+      "flake-description": "member-directory custom flox packages",
+      "locked-flake-attr-path": "packages.x86_64-linux.composer-custom",
+      "derivation": "/nix/store/5zmswmr8gfl5ci64k3bhx4fy0hk9ypg1-composer-2.10.2.drv",
+      "outputs": {
+        "out": "/nix/store/djlzhkvbvsgrkm4dpbnfmcagcmzwvs1f-composer-2.10.2"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "x86_64-linux",
+      "system": "x86_64-linux",
+      "name": "composer-2.10.2",
+      "pname": "composer",
+      "version": "2.10.2",
+      "description": "Dependency Manager for PHP",
+      "licenses": [
+        "MIT"
+      ],
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "php",
+      "locked-url": "git+https://github.com/utmsigep/member-directory.git?ref=main&rev=08bcccd807bd3b5a9b92a4393f48912e39d5afab",
+      "flake-description": "member-directory custom flox packages",
+      "locked-flake-attr-path": "packages.aarch64-darwin.php-custom",
+      "derivation": "/nix/store/za85i97b3iphwnv4ag5d50zyji0l1b9y-php-with-extensions-8.4.23.drv",
+      "outputs": {
+        "out": "/nix/store/7gx72hpjns0zbj73yw1gdfqp27gn4abr-php-with-extensions-8.4.23"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "aarch64-darwin",
+      "system": "aarch64-darwin",
+      "name": "php-with-extensions-8.4.23",
+      "pname": "php-with-extensions",
+      "version": "8.4.23",
+      "description": "HTML-embedded scripting language",
+      "licenses": [
+        "PHP-3.01"
+      ],
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "php",
+      "locked-url": "git+https://github.com/utmsigep/member-directory.git?ref=main&rev=08bcccd807bd3b5a9b92a4393f48912e39d5afab",
+      "flake-description": "member-directory custom flox packages",
+      "locked-flake-attr-path": "packages.aarch64-linux.php-custom",
+      "derivation": "/nix/store/vmzz3nxab18wgy3gmnnmd5963q4ifd26-php-with-extensions-8.4.23.drv",
+      "outputs": {
+        "out": "/nix/store/g69m3x749gapdmi4a7m90gk20f8x0msp-php-with-extensions-8.4.23"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "aarch64-linux",
+      "system": "aarch64-linux",
+      "name": "php-with-extensions-8.4.23",
+      "pname": "php-with-extensions",
+      "version": "8.4.23",
+      "description": "HTML-embedded scripting language",
+      "licenses": [
+        "PHP-3.01"
+      ],
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    },
+    {
+      "install_id": "php",
+      "locked-url": "git+https://github.com/utmsigep/member-directory.git?ref=main&rev=08bcccd807bd3b5a9b92a4393f48912e39d5afab",
+      "flake-description": "member-directory custom flox packages",
+      "locked-flake-attr-path": "packages.x86_64-linux.php-custom",
+      "derivation": "/nix/store/fgj9fxagdkqifapk7m8sl8vlrq2rl373-php-with-extensions-8.4.23.drv",
+      "outputs": {
+        "out": "/nix/store/laga4j1q19sfbljvvmibp5g8q0qbdb89-php-with-extensions-8.4.23"
+      },
+      "output-names": [
+        "out"
+      ],
+      "outputs-to-install": [
+        "out"
+      ],
+      "requested-outputs-to-install": [],
+      "package-system": "x86_64-linux",
+      "system": "x86_64-linux",
+      "name": "php-with-extensions-8.4.23",
+      "pname": "php-with-extensions",
+      "version": "8.4.23",
+      "description": "HTML-embedded scripting language",
+      "licenses": [
+        "PHP-3.01"
+      ],
+      "broken": false,
+      "unfree": false,
+      "priority": 5
+    }
+  ]
+}

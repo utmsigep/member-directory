@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ parent() }} - Member Import{% endblock %}
+
+{% block body %}
+{% embed '_page_header.html.twig' %}
+{% block page_header_title %}Member Import{% endblock %}
+{% endembed %}
+
+<div class="card mb-3 shadow" id="importProgress" data-status-url="{{ path('import_status', {id: job.id}) }}">
+  <div class="card-body">
+    <p>
+      <strong>{{ job.originalFilename }}</strong>
+      {% if job.dryRun %}<span class="badge text-bg-info">Dry-run</span>{% endif %}
+    </p>
+    <div class="progress mb-2" role="progressbar" aria-label="Import progress">
+      <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+    </div>
+    <small class="text-body-secondary" data-progress-label>Queued, waiting for the worker&hellip;</small>
+  </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+{{ parent() }}
+{{ encore_entry_script_tags('import') }}
+{% endblock %}

@@ -6,6 +6,7 @@ use App\Entity\Member;
 use App\Entity\MemberStatus;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Csv\Reader as CsvReader;
+use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -26,8 +27,6 @@ class CsvToMemberService
             'National Number',
             'National ID',
             'Salesforce ID',
-            'National Roll Number',
-            'Grand Chapter Roll Number',
         ],
         'prefix' => [
             'Prefix',
@@ -46,6 +45,7 @@ class CsvToMemberService
         ],
         'preferredName' => [
             'Preferred Name',
+            'Preferred First Name',
             'Preferred',
             'Nickname',
             'Nick',
@@ -66,6 +66,7 @@ class CsvToMemberService
         ],
         'birthDate' => [
             'Birth Date',
+            'Birthdate',
             'Birthday',
             'Birth',
             'Birthday Date',
@@ -75,12 +76,15 @@ class CsvToMemberService
             'Join Date',
             'Join',
             'Joined',
+            'SigEp Joined Date',
+            'SigEp Join Date',
         ],
         'classYear' => [
             'Class Year',
             'Class',
             'Graduation Year',
             'Year',
+            'Alum Date',
         ],
         'isDeceased' => [
             'Is Deceased',
@@ -207,11 +211,12 @@ class CsvToMemberService
 
     protected $errors = [];
 
+    protected $errorRecords = [];
+
     public function __construct(EntityManagerInterface $entityManager, ValidatorInterface $validator)
     {
         $this->entityManager = $entityManager;
         $this->validator = $validator;
-        $this->loadMemberStatusMapping();
     }
 
     public function getMembers()
@@ -230,22 +235,56 @@ class CsvToMemberService
         return $consolidated;
     }
 
-    public function run(UploadedFile $file)
+    public function getErrorRows(): array
     {
-        // Ensure a file is selected
-        if (!$file->isValid()) {
+        $rows = [];
+        foreach ($this->errors as $i => $messages) {
+            $record = $this->errorRecords[$i] ?? [];
+            $rows[] = [
+                'row' => $i + 1,
+                'externalIdentifier' => $this->findMappedValue('externalIdentifier', $record),
+                'localIdentifier' => $this->findMappedValue('localIdentifier', $record),
+                'name' => trim(($this->findMappedValue('preferredName', $record) ?: $this->findMappedValue('firstName', $record)).' '.$this->findMappedValue('lastName', $record)),
+                'primaryEmail' => $this->findMappedValue('primaryEmail', $record),
+                'status' => $this->findMappedValue('status', $record),
+                'messages' => $messages,
+            ];
+        }
+
+        return $rows;
+    }
+
+    public function run(File $file, ?callable $onProgress = null)
+    {
+        if ($file instanceof UploadedFile && !$file->isValid()) {
             throw new \Exception('Uploaded file is invalid.');
         }
+
+        $this->loadMemberStatusMapping();
 
         // Parse loaded file
         $csv = CsvReader::createFromPath($file->getPath().DIRECTORY_SEPARATOR.$file->getFileName(), 'r');
         $csv->setHeaderOffset(0);
+        $total = count($csv);
+        $processed = 0;
 
         // Main import loop
         foreach ($csv->getRecords() as $i => $csvRecord) {
-            $rowNumber = $i + 1;
+            if ($onProgress) {
+                $onProgress($processed++, $total);
+            }
+            $status = $this->findMappedValue('status', $csvRecord);
+            if (null !== $status && !isset($this->memberStatusMap[$status])) {
+                $this->errors[$i][] = sprintf('status: "%s" does not exist', $status);
+                $this->errorRecords[$i] = $csvRecord;
+                continue;
+            }
+
             $externalIdentifier = $this->findMappedValue('externalIdentifier', $csvRecord);
             $localIdentifier = $this->findMappedValue('localIdentifier', $csvRecord);
+            if (null !== $localIdentifier && $this->isPlaceholderLocalIdentifier($localIdentifier)) {
+                $localIdentifier = null;
+            }
             $firstName = $this->findMappedValue('firstName', $csvRecord);
             $lastName = $this->findMappedValue('lastName', $csvRecord);
             $primaryEmail = $this->findMappedValue('primaryEmail', $csvRecord);
@@ -287,8 +326,8 @@ class CsvToMemberService
             if (null !== $this->findMappedValue('externalIdentifier', $csvRecord)) {
                 $member->setExternalIdentifier($this->findMappedValue('externalIdentifier', $csvRecord));
             }
-            if (null !== $this->findMappedValue('localIdentifier', $csvRecord)) {
-                $member->setLocalIdentifier($this->findMappedValue('localIdentifier', $csvRecord));
+            if (null !== $localIdentifier) {
+                $member->setLocalIdentifier($localIdentifier);
             }
             if (null !== $this->findMappedValue('prefix', $csvRecord)) {
                 $member->setPrefix($this->findMappedValue('prefix', $csvRecord));
@@ -346,24 +385,24 @@ class CsvToMemberService
             }
             if (null !== $this->findMappedValue('mailingAddress', $csvRecord)) {
                 $mailingAddress = explode("\n", $this->findMappedValue('mailingAddress', $csvRecord));
-                $member->setMailingAddressLine1($mailingAddress[0]);
-                $member->setMailingAddressLine2(isset($mailingAddress[1]) ? $mailingAddress[1] : '');
+                $this->setMailingField($member, 'AddressLine1', $mailingAddress[0]);
+                $this->setMailingField($member, 'AddressLine2', isset($mailingAddress[1]) ? $mailingAddress[1] : '');
             } else {
                 if (null !== $this->findMappedValue('mailingAddressLine1', $csvRecord)) {
-                    $member->setMailingAddressLine1($this->findMappedValue('mailingAddressLine1', $csvRecord));
+                    $this->setMailingField($member, 'AddressLine1', $this->findMappedValue('mailingAddressLine1', $csvRecord));
                 }
                 if (null !== $this->findMappedValue('mailingAddressLine2', $csvRecord)) {
-                    $member->setMailingAddressLine2($this->findMappedValue('mailingAddressLine2', $csvRecord));
+                    $this->setMailingField($member, 'AddressLine2', $this->findMappedValue('mailingAddressLine2', $csvRecord));
                 }
             }
             if (null !== $this->findMappedValue('mailingCity', $csvRecord)) {
-                $member->setMailingCity($this->findMappedValue('mailingCity', $csvRecord));
+                $this->setMailingField($member, 'City', $this->findMappedValue('mailingCity', $csvRecord));
             }
             if (null !== $this->findMappedValue('mailingState', $csvRecord)) {
-                $member->setMailingState($this->findMappedValue('mailingState', $csvRecord));
+                $this->setMailingField($member, 'State', $this->findMappedValue('mailingState', $csvRecord));
             }
             if (null !== $this->findMappedValue('mailingPostalCode', $csvRecord)) {
-                $member->setMailingPostalCode($this->findMappedValue('mailingPostalCode', $csvRecord));
+                $this->setMailingField($member, 'PostalCode', $this->findMappedValue('mailingPostalCode', $csvRecord));
             }
             if (null !== $this->findMappedValue('mailingCountry', $csvRecord)) {
                 $mailingCountry = $this->findMappedValue('mailingCountry', $csvRecord);
@@ -383,7 +422,7 @@ class CsvToMemberService
                         $mailingCountry = 'Mexico';
                         break;
                 }
-                $member->setMailingCountry($mailingCountry);
+                $this->setMailingField($member, 'Country', $mailingCountry);
             }
             if (null !== $this->findMappedValue('mailingLatitude', $csvRecord) && is_float($this->findMappedValue('mailingLatitude', $csvRecord))) {
                 $member->setMailingLatitude($this->findMappedValue('mailingLatitude', $csvRecord));
@@ -403,15 +442,8 @@ class CsvToMemberService
             if (null !== $this->findMappedValue('directoryNotes', $csvRecord)) {
                 $member->setDirectoryNotes($this->findMappedValue('directoryNotes', $csvRecord));
             }
-            if (null !== $this->findMappedValue('status', $csvRecord)) {
-                if (!isset($this->memberStatusMap[$this->findMappedValue('status', $csvRecord)])) {
-                    $this->errors[$i][] = sprintf(
-                        'status: "%s" does not exist',
-                        $this->findMappedValue('status', $csvRecord)
-                    );
-                } else {
-                    $member->setStatus($this->memberStatusMap[$this->findMappedValue('status', $csvRecord)]);
-                }
+            if (null !== $status) {
+                $member->setStatus($this->memberStatusMap[$status]);
             }
             // If elements empty, populate
             if (!$member->getPreferredName()) {
@@ -419,19 +451,28 @@ class CsvToMemberService
             }
 
             // Validate records
-            $errors = $this->validator->validate($member);
-            if (count($errors) > 0) {
-                foreach ($errors->getIterator() as $error) {
-                    $this->errors[$i][] = sprintf(
-                        '%s: %s',
-                        $error->getPropertyPath(),
-                        $error->getMessage()
-                    );
+            foreach ($this->validator->validate($member) as $error) {
+                $this->errors[$i][] = sprintf(
+                    '%s: %s',
+                    $error->getPropertyPath(),
+                    $error->getMessage()
+                );
+            }
+
+            // Discard changes to managed entities so a later flush() doesn't save a failed row
+            if (isset($this->errors[$i])) {
+                $this->errorRecords[$i] = $csvRecord;
+                if ($this->entityManager->contains($member)) {
+                    $this->entityManager->detach($member);
                 }
                 continue;
             }
 
             $this->members[$i] = $member;
+        }
+
+        if ($onProgress) {
+            $onProgress($total, $total);
         }
     }
 
@@ -479,17 +520,29 @@ class CsvToMemberService
 
     public function findMappedValue($key, $csvRow)
     {
-        if (isset(self::COLUMN_MAPPINGS[$key])) {
-            foreach (self::COLUMN_MAPPINGS[$key] as $mappedKey => $mappedValue) {
-                if (isset($csvRow[$key])) {
-                    return trim($csvRow[$key]);
-                }
-                if (isset($csvRow[$mappedValue])) {
-                    return trim($csvRow[$mappedValue]);
-                }
+        if (isset($csvRow[$key])) {
+            return trim($csvRow[$key]);
+        }
+        foreach (self::COLUMN_MAPPINGS[$key] ?? [] as $mappedValue) {
+            if (isset($csvRow[$mappedValue])) {
+                return trim($csvRow[$mappedValue]);
             }
         }
 
         return null;
+    }
+
+    private function setMailingField(Member $member, string $field, ?string $value): void
+    {
+        $current = $member->{'getMailing'.$field}();
+        if (mb_strtolower(trim($current ?? '')) === mb_strtolower(trim($value ?? ''))) {
+            return;
+        }
+        $member->{'setMailing'.$field}($value);
+    }
+
+    private function isPlaceholderLocalIdentifier(string $localIdentifier): bool
+    {
+        return 1 === preg_match('/-0+$/', $localIdentifier);
     }
 }
