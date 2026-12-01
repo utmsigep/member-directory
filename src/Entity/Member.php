@@ -792,9 +792,10 @@ class Member implements Loggable
     private function formatEmail(?string $email): ?string
     {
         $email = trim(mb_strtolower($email));
-        if ($email === '') {
+        if ('' === $email) {
             return null;
         }
+
         return $email;
     }
 
