@@ -316,11 +316,18 @@ class MemberRepository extends ServiceEntityRepository
         }
         // Sorting
         if (isset($params['sort_by'], $params['sort_direction'])) {
-            $qb->orderBy($params['sort_by'], $params['sort_direction']);
+            $qb->resetDQLPart('orderBy');
             if (isset($params['group_by']) && $params['group_by']) {
-                $qb->orderBy($params['group_by'], 'ASC');
-                $qb->addOrderBy($params['sort_by'], $params['sort_direction']);
+                $qb->addOrderBy($params['group_by'], 'ASC');
             }
+            if ('m.localIdentifier' === $params['sort_by']) {
+                // Natural sort for identifiers like 337-2 vs 337-10
+                $qb->addSelect('CAST(SUBSTRING_INDEX(m.localIdentifier, \'-\', 1) AS UNSIGNED) AS HIDDEN localIdentifierPrefix')
+                    ->addSelect('CAST(SUBSTRING_INDEX(m.localIdentifier, \'-\', -1) AS UNSIGNED) AS HIDDEN localIdentifierNumber')
+                    ->addOrderBy('localIdentifierPrefix', $params['sort_direction'])
+                    ->addOrderBy('localIdentifierNumber', $params['sort_direction']);
+            }
+            $qb->addOrderBy($params['sort_by'], $params['sort_direction']);
         } else {
             $qb->orderBy('m.lastName', 'ASC')
                 ->addOrderBy('m.firstName', 'ASC');
