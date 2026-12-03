@@ -24,7 +24,7 @@ jobs:
           MYSQL_DATABASE: symfony_test
         ports:
           - 3306/tcp
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="mysqladmin ping -uroot -psymfony" --health-interval=10s --health-timeout=5s --health-retries=3
     strategy:
       fail-fast: false
       matrix:
@@ -40,9 +40,6 @@ jobs:
           tools: phpunit-bridge
           extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, mysql
           coverage: xdebug #optional
-
-      - name: Start mysql service
-        run: sudo systemctl start mysql.service
 
       - name: Get composer cache directory
         id: composer-cache
