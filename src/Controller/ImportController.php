@@ -77,6 +77,7 @@ class ImportController extends AbstractController
     public function status(ImportJob $job): JsonResponse
     {
         $this->assertMemberJob($job);
+
         return $this->json([
             'status' => $job->getStatus(),
             'processedRows' => $job->getProcessedRows(),
