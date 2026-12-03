@@ -60,16 +60,24 @@ class ImportController extends AbstractController
     #[Route(path: '/{id<\d+>}/progress', name: 'import_progress')]
     public function progress(ImportJob $job)
     {
+        $this->assertMemberJob($job);
         if ($job->isFinished()) {
             return $this->redirectToRoute('import_show', ['id' => $job->getId()]);
         }
 
-        return $this->render('import/progress.html.twig', ['job' => $job]);
+        return $this->render('import/progress.html.twig', [
+            'job' => $job,
+            'title' => 'Member Import',
+            'statusUrl' => $this->generateUrl('import_status', ['id' => $job->getId()]),
+            'savingLabel' => 'Saving changes and geocoding addresses…',
+        ]);
     }
 
     #[Route(path: '/{id<\d+>}/status', name: 'import_status')]
     public function status(ImportJob $job): JsonResponse
     {
+        $this->assertMemberJob($job);
+
         return $this->json([
             'status' => $job->getStatus(),
             'processedRows' => $job->getProcessedRows(),
@@ -82,10 +90,18 @@ class ImportController extends AbstractController
     #[Route(path: '/{id<\d+>}', name: 'import_show')]
     public function show(ImportJob $job)
     {
+        $this->assertMemberJob($job);
         if (!$job->isFinished()) {
             return $this->redirectToRoute('import_progress', ['id' => $job->getId()]);
         }
 
         return $this->render('import/show.html.twig', ['job' => $job]);
+    }
+
+    private function assertMemberJob(ImportJob $job): void
+    {
+        if (ImportJob::TYPE_MEMBER !== $job->getType()) {
+            throw $this->createNotFoundException();
+        }
     }
 }

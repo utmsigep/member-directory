@@ -3,18 +3,23 @@
 namespace App\Controller;
 
 use App\Entity\Donation;
+use App\Entity\ImportJob;
 use App\Entity\Member;
 use App\Entity\User;
 use App\Form\DonationImportType;
 use App\Form\DonationType;
+use App\Message\ImportDonations;
 use App\Repository\DonationRepository;
 use App\Service\ChartService;
 use App\Service\DonorboxDonationService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -112,35 +117,81 @@ class DonationController extends AbstractController
     }
 
     #[Route(path: '/donorbox-import', name: 'donorbox_import')]
-    public function donorboxImport(Request $request, DonorboxDonationService $donorboxDonationService, EntityManagerInterface $entityManager)
-    {
+    public function donorboxImport(
+        Request $request,
+        DonorboxDonationService $donorboxDonationService,
+        EntityManagerInterface $entityManager,
+        MessageBusInterface $bus,
+        #[Autowire('%kernel.project_dir%/var/imports')] string $importDirectory,
+    ): Response {
         $form = $this->createForm(DonationImportType::class, null);
         $form->handleRequest($request);
-        $donations = [];
         if ($form->isSubmitted() && $form->isValid()) {
-            try {
-                $donorboxDonationService->run($form['csv_file']->getData());
-                foreach ($donorboxDonationService->getErrors() as $error) {
-                    $this->addFlash('warning', $error);
-                }
-            } catch (\Exception $e) {
-                throw new \Exception($e->getMessage(), 500);
-            }
-            $formData = $form->getData();
-            $dryRun = (bool) $formData['dry_run'];
-            foreach ($donorboxDonationService->getDonations() as $donation) {
-                $entityManager->persist($donation);
-            }
-            if (!$dryRun) {
-                $entityManager->flush();
-            }
+            $file = $form['csv_file']->getData();
+            $user = $this->getUser();
+
+            $job = new ImportJob();
+            $job->setType(ImportJob::TYPE_DONATION);
+            $job->setDryRun((bool) $form['dry_run']->getData());
+            $job->setOriginalFilename($file->getClientOriginalName());
+            $job->setCreatedBy($user instanceof User ? $user : null);
+            $entityManager->persist($job);
+            $entityManager->flush();
+
+            $stored = $file->move($importDirectory, sprintf('%d.csv', $job->getId()));
+            $job->setStoredPath($stored->getPathname());
+            $entityManager->flush();
+
+            $bus->dispatch(new ImportDonations($job->getId()));
+
+            return $this->redirectToRoute('donation_import_progress', ['id' => $job->getId()]);
         }
 
         return $this->render('donation/import.html.twig', [
             'form' => $form->createView(),
-            'donations' => $donorboxDonationService->getDonations(),
             'allowedProperties' => $donorboxDonationService->getAllowedHeaders(),
         ]);
+    }
+
+    #[Route(path: '/import/{id<\d+>}/progress', name: 'donation_import_progress')]
+    public function importProgress(ImportJob $job): Response
+    {
+        $this->assertDonationJob($job);
+        if ($job->isFinished()) {
+            return $this->redirectToRoute('donation_import_show', ['id' => $job->getId()]);
+        }
+
+        return $this->render('import/progress.html.twig', [
+            'job' => $job,
+            'title' => 'Donation Import',
+            'statusUrl' => $this->generateUrl('donation_import_status', ['id' => $job->getId()]),
+            'savingLabel' => 'Saving donations…',
+        ]);
+    }
+
+    #[Route(path: '/import/{id<\d+>}/status', name: 'donation_import_status')]
+    public function importStatus(ImportJob $job): JsonResponse
+    {
+        $this->assertDonationJob($job);
+
+        return $this->json([
+            'status' => $job->getStatus(),
+            'processedRows' => $job->getProcessedRows(),
+            'totalRows' => $job->getTotalRows(),
+            'finished' => $job->isFinished(),
+            'resultUrl' => $this->generateUrl('donation_import_show', ['id' => $job->getId()]),
+        ]);
+    }
+
+    #[Route(path: '/import/{id<\d+>}', name: 'donation_import_show')]
+    public function importShow(ImportJob $job): Response
+    {
+        $this->assertDonationJob($job);
+        if (!$job->isFinished()) {
+            return $this->redirectToRoute('donation_import_progress', ['id' => $job->getId()]);
+        }
+
+        return $this->render('donation/import_show.html.twig', ['job' => $job]);
     }
 
     #[Route(path: '/{id}', name: 'donation_show', methods: ['GET'])]
@@ -180,6 +231,13 @@ class DonationController extends AbstractController
         }
 
         return $this->redirectToRoute('donation_index');
+    }
+
+    private function assertDonationJob(ImportJob $job): void
+    {
+        if (ImportJob::TYPE_DONATION !== $job->getType()) {
+            throw $this->createNotFoundException();
+        }
     }
 
     private function handleDateRequest(Request $request)

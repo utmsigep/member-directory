@@ -17,6 +17,7 @@ framework:
 
         routing:
             App\Message\ImportMembers: async
+            App\Message\ImportDonations: async
 
 when@test:
     framework:

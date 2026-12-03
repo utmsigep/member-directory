@@ -6,259 +6,267 @@ use App\Entity\Donation;
 use App\Entity\Member;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Csv\Reader as CsvReader;
+use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class DonorboxDonationService
 {
-    public const NAME_HEADER = 'Name';
-    public const FIRST_NAME_HEADER = 'Donor First Name';
-    public const LAST_NAME_HEADER = 'Donor Last Name';
-    public const EMAIL_HEADER = 'Donor Email';
-    public const MAKE_DONATION_ANONYMOUS_HEADER = 'Make Donation Anonymous';
-    public const CAMPAIGN_HEADER = 'Campaign';
-    public const AMOUNT_DESCRIPTION_HEADER = 'Amount Description';
-    public const AMOUNT_HEADER = 'Amount';
-    public const CURRENCY_HEADER = 'Currency';
-    public const PROCESSING_FEE_HEADER = 'Processing Fee';
-    public const PLATFORM_FEE_HEADER = 'Platform Fee';
-    public const TOTAL_FEE_HEADER = 'Total Fee';
-    public const NET_AMOUNT_HEADER = 'Net Amount';
-    public const FEE_COVERED_HEADER = 'Fee Covered';
-    public const DONOR_COMMENT_HEADER = 'Donor Comment';
-    public const INTERNAL_NOTES_HEADER = 'Internal Notes';
-    public const DONATED_AT_HEADER = 'Donated At';
-    public const PHONE_HEADER = 'Phone';
-    public const ADDRESS_HEADER = 'Address';
-    public const CITY_HEADER = 'City';
-    public const STATE_PROVINCE_HEADER = 'State / Province';
-    public const POSTAL_CODE_HEADER = 'Postal Code';
-    public const COUNTRY_HEADER = 'Country';
-    public const EMPLOYER_HEADER = 'Employer';
-    public const OCCUPATION_HEADER = 'Occupation';
-    public const DESIGNATION_HEADER = 'Designation';
-    public const RECEIPT_ID_HEADER = 'Receipt Id';
-    public const DONATION_TYPE_HEADER = 'Donation Type';
-    public const CARD_TYPE_HEADER = 'Card Type';
-    public const LAST_FOUR_HEADER = 'Last4';
-    public const STRIPE_CHARGE_ID_HEADER = 'Stripe Charge Id';
-    public const PAYPAL_TRANSACTION_ID_HEADER = 'Paypal Transaction Id';
-    public const RECURRING_DONATION_HEADER = 'Recurring Donation';
-    public const JOIN_MAILING_LIST_HEADER = 'Join Mailing List';
+    public const COLUMN_MAPPINGS = [
+        'receiptIdentifier' => ['Receipt Id', 'Receipt ID'],
+        'receivedAt' => ['Donated At'],
+        'status' => ['Status'],
+        'donorEmail' => ['Donor Email', 'Email'],
+        'donorFirstName' => ["Donor's First Name", 'Donor First Name', 'First Name'],
+        'donorLastName' => ["Donor's Last Name", 'Donor Last Name', 'Last Name'],
+        'name' => ['Name'],
+        'campaign' => ['Campaign'],
+        'description' => ['Amount Description'],
+        'amount' => ['Amount'],
+        'currency' => ['Currency'],
+        'processingFee' => ['Processing Fee'],
+        'platformFee' => ['Platform Fee'],
+        'totalFee' => ['Total Fee'],
+        'netAmount' => ['Net Amount'],
+        'donorComment' => ['Donor Comment'],
+        'internalNotes' => ['Internal Notes'],
+        'donationType' => ['Payment Method', 'Donation Type'],
+        'cardType' => ['Card Type'],
+        'lastFour' => ['Last 4 Digits', 'Last4'],
+        'isAnonymous' => ['Make Donation Anonymous'],
+        'isRecurring' => ['Recurring Donation'],
+    ];
 
-    protected $entityManager;
+    private const IMPORTABLE_STATUSES = ['paid'];
 
-    protected $validator;
+    /** @var Donation[] */
+    protected array $donations = [];
 
-    protected $donations = [];
+    protected array $errors = [];
 
-    protected $errors = [];
+    protected array $warnings = [];
 
-    public function __construct(EntityManagerInterface $entityManager, ValidatorInterface $validator)
-    {
-        $this->entityManager = $entityManager;
-        $this->validator = $validator;
+    protected array $rowRecords = [];
+
+    public function __construct(
+        protected EntityManagerInterface $entityManager,
+        protected ValidatorInterface $validator,
+    ) {
     }
 
-    public function getDonations()
+    public function getDonations(): array
     {
         return $this->donations;
     }
 
-    public function getErrors()
+    public function getErrorRows(): array
     {
-        return $this->errors;
+        return $this->buildRows($this->errors);
     }
 
-    public function run(UploadedFile $file)
+    public function getWarningRows(): array
     {
-        // Ensure a file is selected
-        if (!$file->isValid()) {
+        return $this->buildRows($this->warnings);
+    }
+
+    public function run(File $file, ?callable $onProgress = null): void
+    {
+        if ($file instanceof UploadedFile && !$file->isValid()) {
             throw new \Exception('Uploaded file is invalid.');
         }
 
-        // Parse loaded file
-        $csv = CsvReader::createFromPath($file->getPath().DIRECTORY_SEPARATOR.$file->getFileName(), 'r');
+        $csv = CsvReader::from($file->getPathname());
         $csv->setHeaderOffset(0);
 
-        $header = $csv->getHeader(); // returns the CSV header record
-        $csvRecords = $csv->getRecords(); // returns all the CSV records as an Iterator object
-
-        // Inspect headers for required fields
-        if (!in_array(self::EMAIL_HEADER, $header)
-            || !in_array(self::AMOUNT_HEADER, $header)
-            || !in_array(self::RECEIPT_ID_HEADER, $header)
-        ) {
-            throw new \Exception('File must have a `Email`, `Amount` and `Receipt Id` set.');
+        $header = $csv->getHeader();
+        foreach (['receiptIdentifier', 'amount'] as $required) {
+            if (!array_intersect(self::COLUMN_MAPPINGS[$required], $header)) {
+                throw new \Exception(sprintf('File must have a `%s` column.', self::COLUMN_MAPPINGS[$required][0]));
+            }
         }
 
-        // Main import loop
-        foreach ($csvRecords as $i => $csvRecord) {
-            $receiptIdentifier = (isset($csvRecord[self::RECEIPT_ID_HEADER])) ? $csvRecord[self::RECEIPT_ID_HEADER] : null;
-            // Find a match record in the database, by Receipt Id
-            $donation = $this->entityManager->getRepository(Donation::class)->findOneBy([
-                'receiptIdentifier' => $receiptIdentifier,
-            ]);
-            if (null === $donation) {
-                $donation = new Donation();
+        $total = count($csv);
+        $processed = 0;
+        $seenReceipts = [];
+        $repository = $this->entityManager->getRepository(Donation::class);
+
+        foreach ($csv->getRecords() as $i => $csvRecord) {
+            if ($onProgress) {
+                $onProgress($processed++, $total);
+            }
+            $this->rowRecords[$i] = $csvRecord;
+
+            $receiptIdentifier = $this->findMappedValue('receiptIdentifier', $csvRecord);
+            if (!$receiptIdentifier) {
+                $this->errors[$i][] = 'Receipt Id: missing';
+                continue;
+            }
+            if (isset($seenReceipts[$receiptIdentifier])) {
+                $this->errors[$i][] = sprintf('Receipt Id: duplicate of row %d', $seenReceipts[$receiptIdentifier] + 1);
+                continue;
+            }
+            $seenReceipts[$receiptIdentifier] = $i;
+            $status = $this->findMappedValue('status', $csvRecord);
+            if ($status && !in_array(strtolower($status), self::IMPORTABLE_STATUSES, true)) {
+                $this->errors[$i][] = sprintf('Status: "%s" is not importable', $status);
+                continue;
+            }
+            $amount = $this->formatCurrency($this->findMappedValue('amount', $csvRecord));
+            if (null === $amount) {
+                $this->errors[$i][] = sprintf('Amount: "%s" is not a number', $this->findMappedValue('amount', $csvRecord));
+                continue;
+            }
+            $receivedAt = null;
+            if ($this->findMappedValue('receivedAt', $csvRecord)) {
+                try {
+                    $receivedAt = new \DateTimeImmutable($this->findMappedValue('receivedAt', $csvRecord));
+                } catch (\Exception) {
+                    $this->errors[$i][] = sprintf('Donated At: "%s" is not a valid date', $this->findMappedValue('receivedAt', $csvRecord));
+                    continue;
+                }
             }
 
-            // Find member record by email, then name
-            $member = null;
-            if (isset($csvRecord[self::EMAIL_HEADER])) {
-                $member = $this->entityManager->getRepository(Member::class)->findOneBy([
-                    'primaryEmail' => $csvRecord[self::EMAIL_HEADER],
-                ]);
-            }
-            if (null === $member && isset($csvRecord[self::FIRST_NAME_HEADER]) && isset($csvRecord[self::LAST_NAME_HEADER])) {
-                $member = $this->entityManager->getRepository(Member::class)->findOneBy([
-                    'preferredName' => $csvRecord[self::FIRST_NAME_HEADER],
-                    'lastName' => $csvRecord[self::LAST_NAME_HEADER],
-                ]);
-            }
-            if (null === $member && isset($csvRecord[self::FIRST_NAME_HEADER]) && isset($csvRecord[self::LAST_NAME_HEADER])) {
-                $member = $this->entityManager->getRepository(Member::class)->findOneBy([
-                    'firstName' => $csvRecord[self::FIRST_NAME_HEADER],
-                    'lastName' => $csvRecord[self::LAST_NAME_HEADER],
-                ]);
-            }
-            if (null === $member) {
-                $this->errors[] = sprintf(
-                    'Warning: Unable to locate Member record using "%s" or "%s"',
-                    $csvRecord[self::EMAIL_HEADER],
-                    $csvRecord[self::NAME_HEADER]
-                );
-            } else {
+            $donation = $repository->findOneBy(['receiptIdentifier' => $receiptIdentifier]) ?? new Donation();
+            $donation->setReceiptIdentifier($receiptIdentifier);
+
+            $member = $this->findMember($csvRecord);
+            if ($member) {
                 $donation->setMember($member);
-            }
-            if (!$donation->getMember()) {
-                $donation->setDonorFirstName($csvRecord[self::FIRST_NAME_HEADER]);
-                $donation->setDonorLastName($csvRecord[self::LAST_NAME_HEADER]);
-            }
-            if (isset($csvRecord[self::RECEIPT_ID_HEADER])) {
-                $donation->setReceiptIdentifier($csvRecord[self::RECEIPT_ID_HEADER]);
-            }
-            if (isset($csvRecord[self::DONATED_AT_HEADER])) {
-                $parsedReceivedAt = new \DateTimeImmutable($csvRecord[self::DONATED_AT_HEADER]);
-                if (!$donation->getReceivedAt() || $donation->getReceivedAt()->format('Y-m-d') !== $parsedReceivedAt->format('Y-m-d')) {
-                    $donation->setReceivedAt($parsedReceivedAt);
-                }
-            }
-            if (isset($csvRecord[self::CAMPAIGN_HEADER])) {
-                $donation->setCampaign($csvRecord[self::CAMPAIGN_HEADER]);
-            }
-            if (isset($csvRecord[self::AMOUNT_HEADER])) {
-                if (!$donation->getAmount() || $donation->getAmount() != $this->formatCurrency($csvRecord[self::AMOUNT_HEADER])) {
-                    $donation->setAmount($this->formatCurrency($csvRecord[self::AMOUNT_HEADER]));
-                }
-            }
-            if (isset($csvRecord[self::AMOUNT_DESCRIPTION_HEADER])) {
-                $donation->setDescription($csvRecord[self::AMOUNT_DESCRIPTION_HEADER]);
-            }
-            if (isset($csvRecord[self::CURRENCY_HEADER])) {
-                $donation->setCurrency($csvRecord[self::CURRENCY_HEADER]);
-            }
-            // Roll up the Donorbox platform fee into "Processing Fees" rather than tracking separately
-            if (isset($csvRecord[self::TOTAL_FEE_HEADER]) && $csvRecord[self::TOTAL_FEE_HEADER]) {
-                if (!$donation->getProcessingFee() || $donation->getProcessingFee() != $this->formatCurrency($csvRecord[self::TOTAL_FEE_HEADER])) {
-                    $donation->setProcessingFee($this->formatCurrency($csvRecord[self::TOTAL_FEE_HEADER]));
-                }
-            } elseif (isset($csvRecord[self::PLATFORM_FEE_HEADER]) && isset($csvRecord[self::PROCESSING_FEE_HEADER]) && $csvRecord[self::PLATFORM_FEE_HEADER]) {
-                if (!$donation->getProcessingFee() || $donation->getProcessingFee() != $this->formatCurrency($csvRecord[self::PROCESSING_FEE_HEADER]) + $this->formatCurrency($csvRecord[self::PLATFORM_FEE_HEADER])) {
-                    $donation->setProcessingFee($this->formatCurrency($csvRecord[self::PROCESSING_FEE_HEADER]) + $this->formatCurrency($csvRecord[self::PLATFORM_FEE_HEADER]));
-                }
-            } elseif (isset($csvRecord[self::PROCESSING_FEE_HEADER])) {
-                if (!$donation->getProcessingFee() || $donation->getProcessingFee() != $this->formatCurrency($csvRecord[self::PROCESSING_FEE_HEADER])) {
-                    $donation->setProcessingFee($this->formatCurrency($csvRecord[self::PROCESSING_FEE_HEADER]));
-                }
-            }
-            if (isset($csvRecord[self::NET_AMOUNT_HEADER])) {
-                if (!$donation->getNetAmount() || $donation->getNetAmount() != $this->formatCurrency($csvRecord[self::NET_AMOUNT_HEADER])) {
-                    $donation->setNetAmount($this->formatCurrency($csvRecord[self::NET_AMOUNT_HEADER]));
-                }
-            }
-            if (isset($csvRecord[self::DONOR_COMMENT_HEADER])) {
-                $donation->setDonorComment($csvRecord[self::DONOR_COMMENT_HEADER]);
-            }
-            if (isset($csvRecord[self::INTERNAL_NOTES_HEADER])) {
-                $donation->setInternalNotes($csvRecord[self::INTERNAL_NOTES_HEADER]);
-            }
-            if (isset($csvRecord[self::DONATION_TYPE_HEADER])) {
-                $donation->setDonationType($csvRecord[self::DONATION_TYPE_HEADER]);
-            }
-            if (isset($csvRecord[self::CARD_TYPE_HEADER])) {
-                $donation->setCardType($csvRecord[self::CARD_TYPE_HEADER]);
-            }
-            if (isset($csvRecord[self::LAST_FOUR_HEADER])) {
-                $donation->setLastFour($csvRecord[self::LAST_FOUR_HEADER]);
-            }
-            if (isset($csvRecord[self::MAKE_DONATION_ANONYMOUS_HEADER])) {
-                $donation->setIsAnonymous($this->formatBoolean($csvRecord[self::MAKE_DONATION_ANONYMOUS_HEADER]));
-            }
-            if (isset($csvRecord[self::RECURRING_DONATION_HEADER])) {
-                $donation->setIsRecurring($this->formatBoolean($csvRecord[self::RECURRING_DONATION_HEADER]));
+            } elseif (!$donation->getMember()) {
+                $this->warnings[$i][] = 'No matching member; saved with donor name only';
+                $donation->setDonorFirstName($this->findMappedValue('donorFirstName', $csvRecord));
+                $donation->setDonorLastName($this->findMappedValue('donorLastName', $csvRecord));
             }
 
-            // Save entire payload
+            // Compare by date so re-imports don't churn on time zone differences
+            if ($receivedAt && (null === $donation->getId() || $donation->getReceivedAt()->format('Y-m-d') !== $receivedAt->format('Y-m-d'))) {
+                $donation->setReceivedAt($receivedAt);
+            }
+
+            // Roll the Donorbox platform fee into the processing fee rather than tracking it separately
+            $fee = $this->formatCurrency($this->findMappedValue('totalFee', $csvRecord))
+                ?? number_format(
+                    (float) $this->formatCurrency($this->findMappedValue('processingFee', $csvRecord))
+                    + (float) $this->formatCurrency($this->findMappedValue('platformFee', $csvRecord)),
+                    2, '.', ''
+                );
+            $netAmount = $this->formatCurrency($this->findMappedValue('netAmount', $csvRecord))
+                ?? number_format((float) $amount - (float) $fee, 2, '.', '');
+
+            $donation->setAmount($amount);
+            $donation->setProcessingFee($fee);
+            $donation->setNetAmount($netAmount);
+
+            if ($this->findMappedValue('campaign', $csvRecord)) {
+                $donation->setCampaign($this->findMappedValue('campaign', $csvRecord));
+            }
+            if ($this->findMappedValue('currency', $csvRecord)) {
+                $donation->setCurrency($this->findMappedValue('currency', $csvRecord));
+            }
+            if ($this->findMappedValue('donationType', $csvRecord)) {
+                $donation->setDonationType($this->findMappedValue('donationType', $csvRecord));
+            }
+            foreach (['description', 'donorComment', 'internalNotes', 'cardType', 'lastFour'] as $field) {
+                $value = $this->findMappedValue($field, $csvRecord);
+                if (null !== $value) {
+                    $donation->{'set'.ucfirst($field)}('' === $value ? null : $value);
+                }
+            }
+            foreach (['isAnonymous', 'isRecurring'] as $field) {
+                $value = $this->findMappedValue($field, $csvRecord);
+                if (null !== $value || null === $donation->{'get'.ucfirst($field)}()) {
+                    $donation->{'set'.ucfirst($field)}($this->formatBoolean($value));
+                }
+            }
             $donation->setTransactionPayload($csvRecord);
 
-            // Validate records
-            $errors = $this->validator->validate($donation);
-            if (count($errors) > 0) {
-                foreach ($errors as $error) {
-                    $this->errors[$i] = sprintf(
-                        '[%s| %s = %01.2f] %s %s',
-                        $donation->getReceiptIdentifier(),
-                        $donation->getMember()->getDisplayName(),
-                        $donation->getAmount(),
-                        $error->getPropertyPath(),
-                        $error->getMessage()
-                    );
+            foreach ($this->validator->validate($donation) as $error) {
+                $this->errors[$i][] = sprintf('%s: %s', $error->getPropertyPath(), $error->getMessage());
+            }
+
+            // Discard changes to managed entities so a later flush() doesn't save a failed row
+            if (isset($this->errors[$i])) {
+                unset($this->warnings[$i]);
+                if ($this->entityManager->contains($donation)) {
+                    $this->entityManager->detach($donation);
                 }
                 continue;
             }
 
             $this->donations[$i] = $donation;
         }
+
+        if ($onProgress) {
+            $onProgress($total, $total);
+        }
     }
 
     public function getAllowedHeaders(): array
     {
-        $oClass = new \ReflectionClass(__CLASS__);
-
-        return array_values($oClass->getConstants());
+        return array_map(fn (array $headers) => $headers[0], array_values(self::COLUMN_MAPPINGS));
     }
 
-    private function formatCurrency($string): float
+    public function findMappedValue(string $key, array $csvRow): ?string
     {
-        if (!$string) {
-            return 0.0;
-        }
-
-        return (float) preg_replace("/[^0-9\.]/", '', $string);
-    }
-
-    private function formatBoolean($bool): bool
-    {
-        if (is_numeric($bool)) {
-            return '1' == $bool;
-        }
-
-        if (is_string($bool)) {
-            $bool = strtoupper($bool);
-            switch ($bool) {
-                case 'Y':
-                case 'YES':
-                case 'ACTIVE':
-                case 'TRUE':
-                case 'T':
-                case 'CHECKED':
-                    return true;
-                default:
-                    return false;
+        foreach (self::COLUMN_MAPPINGS[$key] ?? [] as $header) {
+            if (isset($csvRow[$header])) {
+                return trim($csvRow[$header]);
             }
         }
 
-        return (bool) $bool;
+        return null;
+    }
+
+    private function findMember(array $csvRecord): ?Member
+    {
+        $repository = $this->entityManager->getRepository(Member::class);
+        $email = $this->findMappedValue('donorEmail', $csvRecord);
+        $firstName = $this->findMappedValue('donorFirstName', $csvRecord);
+        $lastName = $this->findMappedValue('donorLastName', $csvRecord);
+
+        if ($email && $member = $repository->findOneBy(['primaryEmail' => $email])) {
+            return $member;
+        }
+        if ($firstName && $lastName) {
+            return $repository->findOneBy(['firstName' => $firstName, 'lastName' => $lastName])
+                ?? $repository->findOneBy(['preferredName' => $firstName, 'lastName' => $lastName]);
+        }
+
+        return null;
+    }
+
+    private function buildRows(array $messagesByRow): array
+    {
+        $rows = [];
+        foreach ($messagesByRow as $i => $messages) {
+            $record = $this->rowRecords[$i] ?? [];
+            $rows[] = [
+                'row' => $i + 1,
+                'receiptIdentifier' => $this->findMappedValue('receiptIdentifier', $record),
+                'receivedAt' => $this->findMappedValue('receivedAt', $record),
+                'name' => $this->findMappedValue('name', $record)
+                    ?: trim($this->findMappedValue('donorFirstName', $record).' '.$this->findMappedValue('donorLastName', $record)),
+                'email' => $this->findMappedValue('donorEmail', $record),
+                'amount' => $this->findMappedValue('amount', $record),
+                'messages' => $messages,
+            ];
+        }
+
+        return $rows;
+    }
+
+    private function formatCurrency(?string $value): ?string
+    {
+        $value = preg_replace('/[^0-9.\-]/', '', $value ?? '');
+        if (!is_numeric($value)) {
+            return null;
+        }
+
+        return number_format((float) $value, 2, '.', '');
+    }
+
+    private function formatBoolean(?string $value): bool
+    {
+        return in_array(strtoupper((string) $value), ['1', 'Y', 'YES', 'TRUE', 'T', 'CHECKED'], true);
     }
 }

@@ -26,39 +26,5 @@
   </div>
 </div>
 {{ form_rest(form) }}
-
-
-{% if donations %}
-<div class="card mb-3 shadow">
-  <div class="card-body">
-    <div class="table-responsive">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Donor</th>
-            <th>Campaign</th>
-            <th>Description</th>
-            <th>Amount</th>
-            <th>Fees</th>
-            <th>Net Amount</th>
-            <th>Recurring?</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for donation in donations %}
-          {% include 'donation/_donation_row.html.twig' %}
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-{% endif %}
-
-{% endblock %}
-
-{% block javascripts %}
-{{ parent() }}
-{{ encore_entry_script_tags('donations') }}
+{{ form_end(form) }}
 {% endblock %}

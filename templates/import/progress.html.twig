@@ -1,13 +1,13 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ parent() }} - Member Import{% endblock %}
+{% block title %}{{ parent() }} - {{ title }}{% endblock %}
 
 {% block body %}
 {% embed '_page_header.html.twig' %}
-{% block page_header_title %}Member Import{% endblock %}
+{% block page_header_title %}{{ title }}{% endblock %}
 {% endembed %}
 
-<div class="card mb-3 shadow" id="importProgress" data-status-url="{{ path('import_status', {id: job.id}) }}">
+<div class="card mb-3 shadow" id="importProgress" data-status-url="{{ statusUrl }}" data-saving-label="{{ savingLabel }}">
   <div class="card-body">
     <p>
       <strong>{{ job.originalFilename }}</strong>

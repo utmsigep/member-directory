@@ -263,7 +263,7 @@ class CsvToMemberService
         $this->loadMemberStatusMapping();
 
         // Parse loaded file
-        $csv = CsvReader::createFromPath($file->getPath().DIRECTORY_SEPARATOR.$file->getFileName(), 'r');
+        $csv = CsvReader::from($file->getPathname());
         $csv->setHeaderOffset(0);
         $total = count($csv);
         $processed = 0;

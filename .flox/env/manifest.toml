@@ -66,6 +66,7 @@ symfony-cli.pkg-path = "symfony-cli"
 ## ------------------------------------------------------------------
 [services]
 web.command = "symfony serve"
+worker.command = "php bin/console messenger:consume async -vv"
 
 
 ## Include ----------------------------------------------------------

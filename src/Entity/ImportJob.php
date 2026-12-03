@@ -16,10 +16,16 @@ class ImportJob
     public const STATUS_COMPLETE = 'complete';
     public const STATUS_FAILED = 'failed';
 
+    public const TYPE_MEMBER = 'member';
+    public const TYPE_DONATION = 'donation';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
     private ?int $id = null;
+
+    #[ORM\Column(type: 'string', length: 20)]
+    private string $type = self::TYPE_MEMBER;
 
     #[ORM\Column(type: 'string', length: 20)]
     private string $status = self::STATUS_QUEUED;
@@ -55,6 +61,18 @@ class ImportJob
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    public function setType(string $type): self
+    {
+        $this->type = $type;
+
+        return $this;
     }
 
     public function getStatus(): string

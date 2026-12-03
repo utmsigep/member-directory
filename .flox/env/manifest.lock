@@ -22,6 +22,9 @@
     "services": {
       "web": {
         "command": "symfony serve"
+      },
+      "worker": {
+        "command": "php bin/console messenger:consume async -vv"
       }
     }
   },

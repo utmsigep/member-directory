@@ -8,7 +8,7 @@ Member Directory is a [Symfony](https://symfony.com/) project to manage membersh
 
 ### Background Worker
 
-Member imports are processed by a [Messenger](https://symfony.com/doc/current/messenger.html) worker using the Doctrine transport. Run it under systemd, e.g. `/etc/systemd/system/member-directory-worker.service`:
+Member and donation imports are processed by a [Messenger](https://symfony.com/doc/current/messenger.html) worker using the Doctrine transport. Run it under systemd, e.g. `/etc/systemd/system/member-directory-worker.service`:
 
 ```ini
 [Unit]
