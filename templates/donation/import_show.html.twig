@@ -1,0 +1,157 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ parent() }} - Donation Import{% endblock %}
+
+{% macro skipped_table(rows) %}
+<div class="table-responsive">
+  <table class="table table-sm table-striped mb-0">
+    <thead>
+      <tr>
+        <th>Row</th>
+        <th>Receipt Id</th>
+        <th>Donated At</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th class="text-end">Amount</th>
+        <th>Messages</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.row }}</td>
+        <td><tt>{{ row.receiptIdentifier }}</tt></td>
+        <td>{{ row.receivedAt }}</td>
+        <td>{{ row.name }}</td>
+        <td>{{ row.email }}</td>
+        <td class="text-end">{{ row.amount }}</td>
+        <td>{{ row.messages|join('; ') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro donation_table(donations, showChanges) %}
+<div class="table-responsive">
+  <table class="table table-sm table-striped mb-0">
+    <thead>
+      <tr>
+        <th>Receipt Id</th>
+        <th>Date</th>
+        <th>Donor</th>
+        <th>Campaign</th>
+        <th>Description</th>
+        <th class="text-end">Amount</th>
+        <th class="text-end">Fees</th>
+        <th class="text-end">Net Amount</th>
+        <th class="text-center">Recurring?</th>
+        {% if showChanges %}<th>Changes</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for donation in donations %}
+      <tr>
+        <td>
+          {% if donation.id %}
+          <a href="{{ path('donation_show', {id: donation.id}) }}"><tt>{{ donation.receiptIdentifier }}</tt></a>
+          {% else %}
+          <tt>{{ donation.receiptIdentifier }}</tt>
+          {% endif %}
+        </td>
+        <td>{{ donation.receivedAt }}</td>
+        <td>
+          {% if donation.memberLocalIdentifier %}
+          <a href="{{ path('member_donations', {localIdentifier: donation.memberLocalIdentifier}) }}">{{ donation.donor }}</a>
+          {% else %}
+          {{ donation.donor }}
+          {% endif %}
+        </td>
+        <td>{{ donation.campaign }}</td>
+        <td>{{ donation.description }}</td>
+        <td class="text-end">{{ donation.amount }}</td>
+        <td class="text-end">{{ donation.processingFee }}</td>
+        <td class="text-end">{{ donation.netAmount }}</td>
+        <td class="text-center">{{ donation.isRecurring ? 'Yes' : 'No' }}</td>
+        {% if showChanges %}
+        <td>
+          {% for field, change in donation.changes %}
+          <div><strong>{{ field }}:</strong> {{ change[0] ?? '-' }} &rarr; {{ change[1] ?? '-' }}</div>
+          {% endfor %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% block body %}
+{% embed '_page_header.html.twig' %}
+{% block page_header_title %}Donation Import{% endblock %}
+{% endembed %}
+
+{% set results = job.results ?? {} %}
+{% set created = results.created ?? [] %}
+{% set updated = results.updated ?? [] %}
+{% set warningRows = results.warnings ?? [] %}
+{% set errorRows = results.errors ?? [] %}
+
+<div class="card mb-3 shadow">
+  <div class="card-body d-flex justify-content-between align-items-center">
+    <div>
+      <strong>{{ job.originalFilename }}</strong>
+      {% if job.dryRun %}<span class="badge text-bg-info">Dry-run</span>{% endif %}
+      {% if job.status == 'failed' %}
+      <span class="badge text-bg-danger">Failed</span>
+      {% else %}
+      <span class="badge text-bg-success">Complete</span>
+      {% endif %}
+      <div class="text-body-secondary small">
+        {{ job.totalRows }} rows &middot; {{ created|length }} new &middot; {{ updated|length }} updated &middot; {{ results.unchanged ?? 0 }} unchanged &middot; {{ errorRows|length }} skipped
+        {% if job.createdBy %}&middot; {{ job.createdBy.email }}{% endif %}
+        &middot; {{ job.createdAt|date('Y-m-d H:i') }}
+      </div>
+    </div>
+    <a href="{{ path('donorbox_import') }}" class="btn btn-outline-primary">New Import</a>
+  </div>
+</div>
+
+{% if job.status == 'failed' %}
+<div class="alert alert-danger">{{ job.failureMessage }}</div>
+{% endif %}
+
+{% if errorRows is not empty %}
+<div class="card mb-3 shadow border-danger">
+  <div class="card-header text-bg-danger">
+    {{ errorRows|length }} {{ errorRows|length == 1 ? 'row' : 'rows' }} skipped
+  </div>
+  {{ _self.skipped_table(errorRows) }}
+</div>
+{% endif %}
+
+{% if warningRows is not empty %}
+<div class="card mb-3 shadow border-warning">
+  <div class="card-header text-bg-warning">
+    {{ warningRows|length }} {{ warningRows|length == 1 ? 'donation' : 'donations' }} not matched to a member
+  </div>
+  {{ _self.skipped_table(warningRows) }}
+</div>
+{% endif %}
+
+{% if updated is not empty %}
+<div class="card mb-3 shadow">
+  <div class="card-header">{{ updated|length }} updated</div>
+  {{ _self.donation_table(updated, true) }}
+</div>
+{% endif %}
+
+{% if created is not empty %}
+<div class="card mb-3 shadow">
+  <div class="card-header">{{ created|length }} new</div>
+  {{ _self.donation_table(created, false) }}
+</div>
+{% endif %}
+{% endblock %}

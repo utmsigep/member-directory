@@ -14,7 +14,7 @@ if (container) {
       }
       if (job.status === 'saving') {
         bar.style.width = '100%';
-        label.textContent = 'Saving changes and geocoding addresses…';
+        label.textContent = container.dataset.savingLabel;
       } else if (job.status === 'processing' && job.totalRows > 0) {
         bar.style.width = `${Math.round((job.processedRows / job.totalRows) * 100)}%`;
         label.textContent = `Checking rows: ${job.processedRows} of ${job.totalRows}`;
